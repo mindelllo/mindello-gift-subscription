@@ -56,6 +56,7 @@ class Gift_Subscription_Account_Test extends Gift_Subscription_Test_Case {
 		$this->assertStringContainsString( '<table>', $output );
 		$this->assertStringNotContainsString( 'shop_table shop_table_responsive my_account_orders', $output );
 		$this->assertStringContainsString( 'wps_sfw_account_row woocommerce-orders-table__row', $output );
+		$this->assertStringNotContainsString( 'woocommerce-pagination', $output );
 		$this->assertStringContainsString( 'Beneficiary', $output );
 		$this->assertStringContainsString( 'Gift Beneficiary', $output );
 		$this->assertStringContainsString( 'beneficiary@example.com', $output );
@@ -105,6 +106,38 @@ class Gift_Subscription_Account_Test extends Gift_Subscription_Test_Case {
 		$this->assertStringNotContainsString( 'mgs-gift-subscriptions/' . $subscription_for_purchaser->get_id(), $output );
 		$this->assertStringNotContainsString( 'mgs-gift-subscriptions/' . $subscription_without_meta->get_id(), $output );
 		$this->assertStringNotContainsString( 'mgs-gift-subscriptions/' . $subscription_without_meta_other->get_id(), $output );
+	}
+
+	public function test_pagination_uses_only_valid_gift_subscriptions() {
+		$purchaser_id   = self::factory()->user->create( array( 'role' => 'customer' ) );
+		$beneficiary_id = self::factory()->user->create( array( 'role' => 'subscriber' ) );
+
+		$subscription = wc_create_order();
+		$subscription->set_customer_id( $beneficiary_id );
+		$subscription->update_meta_data( Mindello_Gift_Subscriptions::SUBSCRIPTION_PURCHASER_META, $purchaser_id );
+		$subscription->update_meta_data( Mindello_Gift_Subscriptions::SUBSCRIPTION_BENEFICIARY_META, $beneficiary_id );
+		$subscription->save();
+
+		for ( $i = 0; $i < 10; $i++ ) {
+			$invalid_subscription = wc_create_order();
+			$invalid_subscription->set_customer_id( $beneficiary_id );
+			$invalid_subscription->update_meta_data( Mindello_Gift_Subscriptions::SUBSCRIPTION_PURCHASER_META, $purchaser_id );
+			$invalid_subscription->update_meta_data( Mindello_Gift_Subscriptions::SUBSCRIPTION_BENEFICIARY_META, $beneficiary_id );
+			$invalid_subscription->update_meta_data( '_test_invalid_subscription', true );
+			$invalid_subscription->save();
+		}
+
+		$posts_per_page = get_option( 'posts_per_page', 10 );
+		update_option( 'posts_per_page', 1 );
+		wp_set_current_user( $purchaser_id );
+
+		ob_start();
+		$this->account->render_gift_subscriptions_endpoint();
+		$output = ob_get_clean();
+
+		update_option( 'posts_per_page', $posts_per_page );
+		$this->assertStringContainsString( 'woocommerce-orders-table__row', $output );
+		$this->assertStringNotContainsString( 'woocommerce-pagination', $output );
 	}
 
 	public function test_given_subscription_is_not_shown_to_another_purchaser() {

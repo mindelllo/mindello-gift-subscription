@@ -503,12 +503,12 @@ class Mindello_Gift_Subscription_Account {
 	 * @return object|array
 	 */
 	private function query_gift_subscriptions( $purchaser_id, $page = 1, $paginate = true ) {
-		return wc_get_orders(
+		$orders = wc_get_orders(
 			array(
 				'type'      => 'wps_subscriptions',
-				'limit'     => $paginate ? max( 1, absint( get_option( 'posts_per_page', 10 ) ) ) : 1,
-				'page'      => max( 1, absint( $page ) ),
-				'paginate'  => (bool) $paginate,
+				'limit'     => $paginate ? -1 : 1,
+				'page'      => 1,
+				'paginate'  => false,
 				'return'    => 'ids',
 				'orderby'   => 'date',
 				'order'     => 'DESC',
@@ -525,6 +525,29 @@ class Mindello_Gift_Subscription_Account {
 					),
 				),
 			)
+		);
+
+		if ( ! $paginate ) {
+			return $orders;
+		}
+
+		$orders = array_values(
+			array_filter(
+				(array) $orders,
+				function ( $subscription_id ) use ( $purchaser_id ) {
+					$parties = $this->get_valid_gift_subscription_parties( $subscription_id );
+					return $parties && absint( $purchaser_id ) === $parties['purchaser_id'];
+				}
+			)
+		);
+		$per_page = max( 1, absint( get_option( 'posts_per_page', 10 ) ) );
+		$total    = count( $orders );
+		$page     = max( 1, absint( $page ) );
+
+		return (object) array(
+			'orders'        => array_slice( $orders, ( $page - 1 ) * $per_page, $per_page ),
+			'total'         => $total,
+			'max_num_pages' => (int) ceil( $total / $per_page ),
 		);
 	}
 

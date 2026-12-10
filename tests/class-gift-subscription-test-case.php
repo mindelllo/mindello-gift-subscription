@@ -191,7 +191,8 @@ if ( ! function_exists( 'wps_sfw_get_meta_data' ) ) {
 
 if ( ! function_exists( 'wps_sfw_check_valid_subscription' ) ) {
 	function wps_sfw_check_valid_subscription( $subscription_id ) {
-		return (bool) wc_get_order( $subscription_id );
+		$order = wc_get_order( $subscription_id );
+		return $order && ! $order->get_meta( '_test_invalid_subscription', true );
 	}
 }
 

@@ -10,6 +10,16 @@
 				"exec su -s /bin/sh www-data -c 'exec php -d memory_limit=512M /workspace/.devcontainer/bin/wp cron event list --path=/var/www/html'"
 			],
 			"problemMatcher": []
+		},
+		{
+			"label": "WP-CLI: Simular +1 dia e processar renovações",
+			"type": "process",
+			"command": "sh",
+			"args": [
+				"-c",
+				"exec su -s /bin/sh www-data -c 'exec faketime -f \"+1d\" php -d memory_limit=512M /workspace/.devcontainer/bin/wp action-scheduler run --hooks=wps_sfw_create_renewal_order_schedule --path=/var/www/html'"
+			],
+			"problemMatcher": []
 		}
 	]
 }

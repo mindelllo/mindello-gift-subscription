@@ -1,4 +1,5 @@
 /vendor/
+/.devcontainer/bin/wp
 /.phpunit.cache/
 .phpunit.result.cache
 /wp-tests-config.php

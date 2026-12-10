@@ -8,7 +8,7 @@
     "ghcr.io/devcontainers/features/git:1": {}
   },
   "forwardPorts": [8080],
-  "postCreateCommand": "/bin/sh /workspace/.devcontainer/install-composer.sh && composer install --working-dir=/workspace",
+  "postCreateCommand": "/bin/sh /workspace/.devcontainer/install-wp-cli.sh && /bin/sh /workspace/.devcontainer/install-composer.sh && composer install --working-dir=/workspace",
   "portsAttributes": {
     "8080": {
       "label": "WordPress",

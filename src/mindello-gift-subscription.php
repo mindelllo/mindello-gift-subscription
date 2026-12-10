@@ -1,0 +1,29 @@
+<?php
+/**
+ * Plugin Name: Mindello - Gift Subscriptions
+ * Description: Permite que perfis autorizados comprem assinaturas para outros usuários usando Subscriptions for WooCommerce.
+ * Version: 1.0.0
+ * Author: Mindello
+ * License: GPL-2.0-or-later
+ * Text Domain: mindello-gift-subscription
+ * Requires Plugins: woocommerce, subscriptions-for-woocommerce
+ * Requires at least: 6.7
+ * Requires PHP: 7.4
+ */
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+define( 'MGS_VERSION', '1.0.0' );
+define( 'MGS_PLUGIN_FILE', __FILE__ );
+
+require_once __DIR__ . '/includes/class-gift-subscription-settings.php';
+require_once __DIR__ . '/includes/class-gift-subscription-checkout.php';
+require_once __DIR__ . '/includes/class-gift-subscription-lifecycle.php';
+require_once __DIR__ . '/includes/class-gift-subscription-account.php';
+require_once __DIR__ . '/includes/class-gift-subscriptions.php';
+
+register_activation_hook( MGS_PLUGIN_FILE, array( 'Mindello_Gift_Subscriptions', 'activate' ) );
+
+add_action( 'plugins_loaded', array( 'Mindello_Gift_Subscriptions', 'bootstrap' ) );

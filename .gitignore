@@ -1,0 +1,17 @@
+/vendor/
+/.phpunit.cache/
+.phpunit.result.cache
+/wp-tests-config.php
+/coverage/
+.env
+.env.*
+!.env.example
+wp-config.php
+*.log
+.DS_Store
+Thumbs.db
+*.tmp
+*.temp
+*.bak
+*.swp
+*~

@@ -1,0 +1,597 @@
+<?php
+/**
+ * Gift subscription account endpoint and customer actions.
+ */
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+class Mindello_Gift_Subscription_Account {
+	/**
+	 * Register the account endpoint.
+	 *
+	 * @return void
+	 */
+	public function register_account_endpoint() {
+		add_rewrite_endpoint( Mindello_Gift_Subscriptions::ACCOUNT_ENDPOINT, EP_PAGES );
+		if ( Mindello_Gift_Subscriptions::REWRITE_VERSION !== get_option( 'mgs_rewrite_version' ) ) {
+			flush_rewrite_rules();
+			update_option( 'mgs_rewrite_version', Mindello_Gift_Subscriptions::REWRITE_VERSION );
+		}
+	}
+
+	/**
+	 * Add the account endpoint to WooCommerce's query vars.
+	 *
+	 * @param array $query_vars WooCommerce query vars.
+	 * @return array
+	 */
+	public function add_account_query_var( $query_vars ) {
+		$query_vars[ Mindello_Gift_Subscriptions::ACCOUNT_ENDPOINT ] = Mindello_Gift_Subscriptions::ACCOUNT_ENDPOINT;
+
+		return $query_vars;
+	}
+
+	/**
+	 * Add a menu link for purchasers who have given subscriptions.
+	 *
+	 * @param array $items Account menu items.
+	 * @return array
+	 */
+	public function add_account_menu_item( $items ) {
+		if ( ! is_user_logged_in() || ! $this->user_has_gift_subscriptions( get_current_user_id() ) ) {
+			return $items;
+		}
+
+		$menu_items = array();
+		foreach ( $items as $key => $label ) {
+			$menu_items[ $key ] = $label;
+
+			if ( 'wps_subscriptions' === $key ) {
+				$menu_items[ Mindello_Gift_Subscriptions::ACCOUNT_ENDPOINT ] = __( 'Subscriptions given', 'mindello-gift-subscription' );
+			}
+		}
+
+		if ( ! isset( $menu_items[ Mindello_Gift_Subscriptions::ACCOUNT_ENDPOINT ] ) ) {
+			$menu_items[ Mindello_Gift_Subscriptions::ACCOUNT_ENDPOINT ] = __( 'Subscriptions given', 'mindello-gift-subscription' );
+		}
+
+		return $menu_items;
+	}
+
+	/**
+	 * Render the other party's details for the current subscription viewer.
+	 *
+	 * @param int $subscription_id Subscription ID.
+	 * @return void
+	 */
+	public function render_subscription_parties( $subscription_id ) {
+		$parties = $this->get_subscription_parties( $subscription_id );
+		if ( ! $parties ) {
+			return;
+		}
+
+		$current_user_id = get_current_user_id();
+		$people          = array();
+
+		if ( $current_user_id === $parties['purchaser_id'] ) {
+			$people[] = array(
+				'label'  => __( 'Beneficiary', 'mindello-gift-subscription' ),
+				'user'   => get_user_by( 'id', $parties['beneficiary_id'] ),
+				'class'  => 'beneficiary',
+			);
+		} elseif ( $current_user_id === $parties['beneficiary_id'] ) {
+			$people[] = array(
+				'label'  => __( 'Given by', 'mindello-gift-subscription' ),
+				'user'   => get_user_by( 'id', $parties['purchaser_id'] ),
+				'class'  => 'purchaser',
+			);
+		} elseif ( current_user_can( 'manage_woocommerce' ) ) {
+			$people[] = array(
+				'label' => __( 'Beneficiary', 'mindello-gift-subscription' ),
+				'user'  => get_user_by( 'id', $parties['beneficiary_id'] ),
+				'class' => 'beneficiary',
+			);
+			$people[] = array(
+				'label' => __( 'Purchaser', 'mindello-gift-subscription' ),
+				'user'  => get_user_by( 'id', $parties['purchaser_id'] ),
+				'class' => 'purchaser',
+			);
+		}
+
+		foreach ( $people as $person ) {
+			if ( ! $person['user'] instanceof WP_User ) {
+				continue;
+			}
+			?>
+			<section class="mgs-subscription-party mgs-subscription-party--<?php echo esc_attr( $person['class'] ); ?>">
+				<h3><?php echo esc_html( $person['label'] ); ?></h3>
+				<p>
+					<strong><?php echo esc_html( $person['user']->display_name ); ?></strong><br />
+					<?php echo esc_html( $person['user']->user_email ); ?>
+				</p>
+			</section>
+			<?php
+		}
+	}
+
+	/**
+	 * Render the purchaser's subscription list or a gift subscription detail.
+	 *
+	 * @param string $endpoint_value Endpoint value, containing a subscription ID on detail views.
+	 * @return void
+	 */
+	public function render_gift_subscriptions_endpoint( $endpoint_value = '' ) {
+		if ( ! is_user_logged_in() ) {
+			return;
+		}
+
+		$subscription_id = absint( $endpoint_value );
+		if ( $subscription_id ) {
+			$this->render_gift_subscription_detail( $subscription_id );
+			return;
+		}
+
+		$page = isset( $_GET['mgs_gift_page'] ) ? max( 1, absint( $_GET['mgs_gift_page'] ) ) : 1;
+		$list = $this->query_gift_subscriptions( get_current_user_id(), $page );
+		if ( ! is_object( $list ) || ! isset( $list->orders, $list->total, $list->max_num_pages ) ) {
+			wc_print_notice( __( 'We could not load your subscriptions. Please try again later.', 'mindello-gift-subscription' ), 'error' );
+			return;
+		}
+
+		?>
+		<h2><?php esc_html_e( 'Subscriptions given', 'mindello-gift-subscription' ); ?></h2>
+		<?php if ( empty( $list->orders ) ) : ?>
+			<p><?php esc_html_e( 'You have not given any subscriptions yet.', 'mindello-gift-subscription' ); ?></p>
+		<?php else : ?>
+			<table class="shop_table shop_table_responsive my_account_orders">
+				<thead>
+					<tr>
+						<th><?php esc_html_e( 'Subscription', 'mindello-gift-subscription' ); ?></th>
+						<th><?php esc_html_e( 'Status', 'mindello-gift-subscription' ); ?></th>
+						<th><?php esc_html_e( 'Next payment', 'mindello-gift-subscription' ); ?></th>
+						<th><?php esc_html_e( 'Total', 'mindello-gift-subscription' ); ?></th>
+						<th><?php esc_html_e( 'Actions', 'mindello-gift-subscription' ); ?></th>
+					</tr>
+				</thead>
+				<tbody>
+					<?php foreach ( $list->orders as $gift_subscription_id ) : ?>
+						<?php
+						$gift_subscription_id = absint( $gift_subscription_id );
+						$subscription         = wc_get_order( $gift_subscription_id );
+						if ( ! $subscription ) {
+							continue;
+						}
+						$product_name = $this->get_subscription_product_name( $gift_subscription_id, $subscription );
+						$status       = (string) wps_sfw_get_meta_data( $gift_subscription_id, 'wps_subscription_status', true );
+						$next_payment = absint( wps_sfw_get_meta_data( $gift_subscription_id, 'wps_next_payment_date', true ) );
+						?>
+						<tr>
+							<td data-title="<?php esc_attr_e( 'Subscription', 'mindello-gift-subscription' ); ?>">
+								<?php echo esc_html( $product_name ); ?>
+							</td>
+							<td data-title="<?php esc_attr_e( 'Status', 'mindello-gift-subscription' ); ?>">
+								<?php echo esc_html( $this->get_subscription_status_label( $status ) ); ?>
+							</td>
+							<td data-title="<?php esc_attr_e( 'Next payment', 'mindello-gift-subscription' ); ?>">
+								<?php echo esc_html( $next_payment ? wp_date( get_option( 'date_format' ), $next_payment ) : '—' ); ?>
+							</td>
+							<td data-title="<?php esc_attr_e( 'Total', 'mindello-gift-subscription' ); ?>">
+								<?php echo wp_kses_post( wc_price( $subscription->get_total(), array( 'currency' => $subscription->get_currency() ) ) ); ?>
+							</td>
+							<td data-title="<?php esc_attr_e( 'Actions', 'mindello-gift-subscription' ); ?>">
+								<a class="woocommerce-button button" href="<?php echo esc_url( $this->get_gift_subscription_url( $gift_subscription_id ) ); ?>">
+									<?php esc_html_e( 'Manage', 'mindello-gift-subscription' ); ?>
+								</a>
+							</td>
+						</tr>
+					<?php endforeach; ?>
+				</tbody>
+			</table>
+			<?php $this->render_gift_subscription_pagination( $page, absint( $list->max_num_pages ) ); ?>
+		<?php endif; ?>
+		<?php
+	}
+
+	/**
+	 * Redirect native gift details to the role-aware account view.
+	 *
+	 * @return void
+	 */
+	public function redirect_native_gift_subscription_details() {
+		$subscription_id = absint( get_query_var( 'show-subscription' ) );
+		if ( ! $subscription_id && isset( $_GET['show-subscription'] ) && is_scalar( $_GET['show-subscription'] ) ) {
+			$subscription_id = absint( $_GET['show-subscription'] );
+		}
+		if ( ! $subscription_id ) {
+			return;
+		}
+
+		$parties         = $this->get_subscription_parties( $subscription_id );
+		if ( ! $parties ) {
+			return;
+		}
+
+		$current_user_id = get_current_user_id();
+		if ( in_array( $current_user_id, array( $parties['purchaser_id'], $parties['beneficiary_id'] ), true ) ) {
+			wp_safe_redirect( $this->get_gift_subscription_url( $subscription_id ) );
+			exit;
+		}
+	}
+
+	/**
+	 * Prevent beneficiaries from changing a gift subscription's payment method.
+	 *
+	 * @return void
+	 */
+	public function protect_gift_payment_method() {
+		$subscription_id = isset( $_GET['wps_add_payment_method'] ) && is_scalar( $_GET['wps_add_payment_method'] )
+			? absint( $_GET['wps_add_payment_method'] )
+			: 0;
+		if ( ! $subscription_id && isset( $_POST['wps_change_change_payment'] ) && is_scalar( $_POST['wps_change_change_payment'] ) ) {
+			$subscription_id = absint( wp_unslash( $_POST['wps_change_change_payment'] ) );
+		}
+		if ( ! $subscription_id ) {
+			return;
+		}
+
+		$parties = $this->get_subscription_parties( $subscription_id );
+		if ( ! $parties || get_current_user_id() === $parties['purchaser_id'] || current_user_can( 'manage_woocommerce' ) ) {
+			return;
+		}
+
+		wc_add_notice( __( 'Only the purchaser can manage the payment method for this gift subscription.', 'mindello-gift-subscription' ), 'error' );
+		wp_safe_redirect( $this->get_gift_subscription_url( $subscription_id ) );
+		exit;
+	}
+
+	/**
+	 * Handle gift cancellation for the purchaser and reject beneficiary attempts.
+	 *
+	 * @return void
+	 */
+	public function handle_gift_subscription_cancellation() {
+		$is_addon_request  = isset( $_GET['mgs_cancel_gift_subscription'] ) && is_scalar( $_GET['mgs_cancel_gift_subscription'] );
+		$is_native_request = isset( $_GET['wps_subscription_id'], $_GET['wps_subscription_status'] )
+			&& is_scalar( $_GET['wps_subscription_id'] )
+			&& is_scalar( $_GET['wps_subscription_status'] );
+		if ( ! $is_addon_request && ! $is_native_request ) {
+			return;
+		}
+
+		$subscription_id = $is_addon_request
+			? absint( $_GET['mgs_cancel_gift_subscription'] )
+			: absint( $_GET['wps_subscription_id'] );
+		$parties = $this->get_subscription_parties( $subscription_id );
+		if ( ! $parties ) {
+			return;
+		}
+
+		$requested_status = $is_native_request ? sanitize_text_field( wp_unslash( $_GET['wps_subscription_status'] ) ) : '';
+		$nonce_action     = $is_addon_request
+			? 'mgs_cancel_gift_subscription_' . $subscription_id
+			: $subscription_id . $requested_status;
+		$nonce = isset( $_GET['_wpnonce'] ) && is_string( $_GET['_wpnonce'] ) ? sanitize_text_field( wp_unslash( $_GET['_wpnonce'] ) ) : '';
+		if ( ! wp_verify_nonce( $nonce, $nonce_action ) ) {
+			wp_die( esc_html__( 'This cancellation link is invalid or has expired.', 'mindello-gift-subscription' ), '', array( 'response' => 403 ) );
+		}
+
+		$current_user_id = get_current_user_id();
+		if ( $current_user_id !== $parties['purchaser_id'] && ! current_user_can( 'manage_woocommerce' ) ) {
+			wc_add_notice( __( 'Only the purchaser can manage this gift subscription.', 'mindello-gift-subscription' ), 'error' );
+			wp_safe_redirect( $this->get_gift_subscription_url( $subscription_id ) );
+			exit;
+		}
+
+		$status = (string) wps_sfw_get_meta_data( $subscription_id, 'wps_subscription_status', true );
+		if ( 'active' !== $status ) {
+			wc_add_notice( __( 'This subscription cannot be cancelled in its current status.', 'mindello-gift-subscription' ), 'error' );
+			wp_safe_redirect( $this->get_gift_subscription_url( $subscription_id ) );
+			exit;
+		}
+
+		if ( 'wps_wsp_manual_method' === wps_sfw_get_meta_data( $subscription_id, 'wps_wsp_payment_type', true ) && function_exists( 'wps_sfw_send_email_for_cancel_susbcription' ) ) {
+			wps_sfw_send_email_for_cancel_susbcription( $subscription_id );
+		}
+		do_action( 'wps_sfw_subscription_cancel', $subscription_id, 'Cancel' );
+		do_action( 'wps_sfw_cancel_susbcription', $subscription_id, $current_user_id );
+
+		if ( 'cancelled' !== wps_sfw_get_meta_data( $subscription_id, 'wps_subscription_status', true ) ) {
+			wps_sfw_update_meta_data( $subscription_id, 'wps_subscription_status', 'cancelled' );
+		}
+		wps_sfw_update_meta_data( $subscription_id, 'wps_subscription_cancelled_by', 'by_user' );
+		wps_sfw_update_meta_data( $subscription_id, 'wps_subscription_cancelled_date', time() );
+
+		wc_add_notice( __( 'Subscription cancelled successfully.', 'mindello-gift-subscription' ), 'success' );
+		wp_safe_redirect( $this->get_gift_subscription_url( $subscription_id ) );
+		exit;
+	}
+
+	/**
+	 * Render an authorized gift subscription detail page.
+	 *
+	 * @param int $subscription_id Subscription ID.
+	 * @return void
+	 */
+	private function render_gift_subscription_detail( $subscription_id ) {
+		$parties = $this->get_subscription_parties( $subscription_id );
+		if ( ! $parties || ! wps_sfw_check_valid_subscription( $subscription_id ) ) {
+			wc_print_notice( __( 'This is not a valid gift subscription.', 'mindello-gift-subscription' ), 'error' );
+			return;
+		}
+
+		$current_user_id = get_current_user_id();
+		$is_purchaser    = $current_user_id === $parties['purchaser_id'];
+		if ( ! $is_purchaser && $current_user_id !== $parties['beneficiary_id'] && ! current_user_can( 'manage_woocommerce' ) ) {
+			wc_print_notice( __( 'You are not allowed to view this subscription.', 'mindello-gift-subscription' ), 'error' );
+			return;
+		}
+
+		$subscription = wc_get_order( $subscription_id );
+		if ( ! $subscription ) {
+			wc_print_notice( __( 'This subscription could not be loaded.', 'mindello-gift-subscription' ), 'error' );
+			return;
+		}
+
+		$status       = (string) wps_sfw_get_meta_data( $subscription_id, 'wps_subscription_status', true );
+		$next_payment = absint( wps_sfw_get_meta_data( $subscription_id, 'wps_next_payment_date', true ) );
+		?>
+		<p>
+			<a href="<?php echo esc_url( $this->get_gift_subscriptions_url() ); ?>">
+				<?php esc_html_e( 'Back to subscriptions given', 'mindello-gift-subscription' ); ?>
+			</a>
+		</p>
+		<h2><?php echo esc_html( $this->get_subscription_product_name( $subscription_id, $subscription ) ); ?></h2>
+		<table class="shop_table shop_table_responsive">
+			<tbody>
+				<tr>
+					<th><?php esc_html_e( 'Status', 'mindello-gift-subscription' ); ?></th>
+					<td><?php echo esc_html( $this->get_subscription_status_label( $status ) ); ?></td>
+				</tr>
+				<tr>
+					<th><?php esc_html_e( 'Next payment', 'mindello-gift-subscription' ); ?></th>
+					<td><?php echo esc_html( $next_payment ? wp_date( get_option( 'date_format' ), $next_payment ) : '—' ); ?></td>
+				</tr>
+				<tr>
+					<th><?php esc_html_e( 'Total', 'mindello-gift-subscription' ); ?></th>
+					<td><?php echo wp_kses_post( wc_price( $subscription->get_total(), array( 'currency' => $subscription->get_currency() ) ) ); ?></td>
+				</tr>
+				<?php if ( $is_purchaser || current_user_can( 'manage_woocommerce' ) ) : ?>
+					<tr>
+						<th><?php esc_html_e( 'Payment method', 'mindello-gift-subscription' ); ?></th>
+						<td><?php echo esc_html( $subscription->get_payment_method_title() ? $subscription->get_payment_method_title() : __( 'Not set', 'mindello-gift-subscription' ) ); ?></td>
+					</tr>
+				<?php endif; ?>
+			</tbody>
+		</table>
+		<?php if ( $is_purchaser || current_user_can( 'manage_woocommerce' ) ) : ?>
+			<div class="mgs-gift-subscription-actions">
+				<?php do_action( 'wps_sfw_order_details_html_before_cancel', $subscription_id ); ?>
+				<?php if ( $subscription->get_checkout_payment_url() ) : ?>
+					<?php
+					$payment_url = wp_nonce_url(
+						add_query_arg(
+							'wps_add_payment_method',
+							$subscription_id,
+							$subscription->get_checkout_payment_url()
+						)
+					);
+					?>
+					<a class="button" href="<?php echo esc_url( $payment_url ); ?>">
+						<?php
+						echo esc_html(
+							$subscription->get_payment_method()
+								? __( 'Update payment method', 'mindello-gift-subscription' )
+								: __( 'Add payment method', 'mindello-gift-subscription' )
+						);
+						?>
+					</a>
+				<?php endif; ?>
+				<?php do_action( 'wps_sfw_order_details_html_after_cancel_button', $subscription_id ); ?>
+				<?php do_action( 'wps_sfw_order_details_html_after_cancel', $subscription_id ); ?>
+				<?php do_action( 'wps_sfw_subscription_details_html', $subscription_id ); ?>
+				<?php if ( 'active' === $status && 'on' === get_option( 'wps_sfw_cancel_subscription_for_customer', '' ) ) : ?>
+					<?php
+					$cancel_url = wp_nonce_url(
+						add_query_arg(
+							'mgs_cancel_gift_subscription',
+							$subscription_id,
+							$this->get_gift_subscription_url( $subscription_id )
+						),
+						'mgs_cancel_gift_subscription_' . $subscription_id
+					);
+					?>
+					<a class="button" href="<?php echo esc_url( $cancel_url ); ?>">
+						<?php esc_html_e( 'Cancel subscription', 'mindello-gift-subscription' ); ?>
+					</a>
+				<?php endif; ?>
+			</div>
+		<?php endif; ?>
+		<?php if ( $is_purchaser || current_user_can( 'manage_woocommerce' ) ) : ?>
+			<?php do_action( 'wps_sfw_after_subscription_details', $subscription_id ); ?>
+		<?php else : ?>
+			<?php $this->render_subscription_parties( $subscription_id ); ?>
+		<?php endif; ?>
+		<?php
+	}
+
+	/**
+	 * Query gift subscriptions for a purchaser.
+	 *
+	 * @param int  $purchaser_id Purchaser user ID.
+	 * @param int  $page         Page number.
+	 * @param bool $paginate     Whether to return pagination totals.
+	 * @return object|array
+	 */
+	private function query_gift_subscriptions( $purchaser_id, $page = 1, $paginate = true ) {
+		return wc_get_orders(
+			array(
+				'type'      => 'wps_subscriptions',
+				'limit'     => $paginate ? max( 1, absint( get_option( 'posts_per_page', 10 ) ) ) : 1,
+				'page'      => max( 1, absint( $page ) ),
+				'paginate'  => (bool) $paginate,
+				'return'    => 'ids',
+				'orderby'   => 'date',
+				'order'     => 'DESC',
+				'meta_query' => array(
+					array(
+						'key'   => Mindello_Gift_Subscriptions::SUBSCRIPTION_PURCHASER_META,
+						'value' => absint( $purchaser_id ),
+					),
+				),
+			)
+		);
+	}
+
+	/**
+	 * Check whether a user has subscriptions they gave to other accounts.
+	 *
+	 * @param int $user_id User ID.
+	 * @return bool
+	 */
+	private function user_has_gift_subscriptions( $user_id ) {
+		if ( ! function_exists( 'wc_get_orders' ) || ! absint( $user_id ) ) {
+			return false;
+		}
+
+		return ! empty( $this->query_gift_subscriptions( $user_id, 1, false ) );
+	}
+
+	/**
+	 * Return the purchaser and beneficiary IDs for a gift subscription.
+	 *
+	 * @param int $subscription_id Subscription ID.
+	 * @return array
+	 */
+	private function get_subscription_parties( $subscription_id ) {
+		if ( ! function_exists( 'wc_get_order' ) ) {
+			return array();
+		}
+
+		$subscription = wc_get_order( absint( $subscription_id ) );
+		if ( ! $subscription || ! is_callable( array( $subscription, 'get_meta' ) ) || ! is_callable( array( $subscription, 'get_customer_id' ) ) ) {
+			return array();
+		}
+
+		$purchaser_id   = absint( $subscription->get_meta( Mindello_Gift_Subscriptions::SUBSCRIPTION_PURCHASER_META, true ) );
+		$beneficiary_id = $this->get_subscription_beneficiary_id( $subscription );
+		if ( ! $purchaser_id || ! $beneficiary_id || $purchaser_id === $beneficiary_id ) {
+			return array();
+		}
+
+		return array(
+			'purchaser_id'   => $purchaser_id,
+			'beneficiary_id' => $beneficiary_id,
+		);
+	}
+
+	/**
+	 * Get the beneficiary ID, falling back to the subscription's customer ID for older gifts.
+	 *
+	 * @param WC_Order $subscription Subscription order.
+	 * @return int
+	 */
+	private function get_subscription_beneficiary_id( $subscription ) {
+		if ( ! is_object( $subscription ) || ! is_callable( array( $subscription, 'get_customer_id' ) ) ) {
+			return 0;
+		}
+
+		$beneficiary_id = is_callable( array( $subscription, 'get_meta' ) )
+			? absint( $subscription->get_meta( Mindello_Gift_Subscriptions::SUBSCRIPTION_BENEFICIARY_META, true ) )
+			: 0;
+
+		return $beneficiary_id ? $beneficiary_id : absint( $subscription->get_customer_id() );
+	}
+
+	/**
+	 * Get a subscription's display name.
+	 *
+	 * @param int     $subscription_id Subscription ID.
+	 * @param WC_Order $subscription   Subscription order.
+	 * @return string
+	 */
+	private function get_subscription_product_name( $subscription_id, $subscription ) {
+		$name = wps_sfw_get_meta_data( $subscription_id, 'product_name', true );
+		if ( is_array( $name ) ) {
+			$name = implode( ', ', array_map( 'sanitize_text_field', array_filter( $name, 'is_string' ) ) );
+		}
+		if ( is_string( $name ) && '' !== $name ) {
+			return $name;
+		}
+
+		$item_names = array();
+		foreach ( $subscription->get_items() as $item ) {
+			$item_names[] = $item->get_name();
+		}
+
+		return $item_names ? implode( ', ', $item_names ) : __( 'Subscription', 'mindello-gift-subscription' );
+	}
+
+	/**
+	 * Format a subscription status for account pages.
+	 *
+	 * @param string $status Subscription status.
+	 * @return string
+	 */
+	private function get_subscription_status_label( $status ) {
+		$labels = array(
+			'active'    => __( 'Active', 'mindello-gift-subscription' ),
+			'on-hold'   => __( 'On hold', 'mindello-gift-subscription' ),
+			'paused'    => __( 'Paused', 'mindello-gift-subscription' ),
+			'cancelled' => __( 'Cancelled', 'mindello-gift-subscription' ),
+			'expired'   => __( 'Expired', 'mindello-gift-subscription' ),
+			'pending'   => __( 'Pending', 'mindello-gift-subscription' ),
+		);
+
+		return isset( $labels[ $status ] ) ? $labels[ $status ] : ucfirst( str_replace( '-', ' ', $status ) );
+	}
+
+	/**
+	 * Render pagination links for the purchaser's gift subscription list.
+	 *
+	 * @param int $current_page Current page.
+	 * @param int $max_pages    Number of pages.
+	 * @return void
+	 */
+	private function render_gift_subscription_pagination( $current_page, $max_pages ) {
+		if ( 1 >= $max_pages ) {
+			return;
+		}
+
+		$base_url = $this->get_gift_subscriptions_url();
+		?>
+		<nav class="woocommerce-pagination">
+			<?php if ( 1 < $current_page ) : ?>
+				<a class="woocommerce-button button" href="<?php echo esc_url( add_query_arg( 'mgs_gift_page', $current_page - 1, $base_url ) ); ?>">
+					<?php esc_html_e( 'Previous', 'mindello-gift-subscription' ); ?>
+				</a>
+			<?php endif; ?>
+			<?php if ( $current_page < $max_pages ) : ?>
+				<a class="woocommerce-button button" href="<?php echo esc_url( add_query_arg( 'mgs_gift_page', $current_page + 1, $base_url ) ); ?>">
+					<?php esc_html_e( 'Next', 'mindello-gift-subscription' ); ?>
+				</a>
+			<?php endif; ?>
+		</nav>
+		<?php
+	}
+
+	/**
+	 * Build the base URL for the purchaser's gift subscription list.
+	 *
+	 * @return string
+	 */
+	private function get_gift_subscriptions_url() {
+		return wc_get_endpoint_url( Mindello_Gift_Subscriptions::ACCOUNT_ENDPOINT, '', wc_get_page_permalink( 'myaccount' ) );
+	}
+
+	/**
+	 * Build the purchaser's or beneficiary's detail URL.
+	 *
+	 * @param int $subscription_id Subscription ID.
+	 * @return string
+	 */
+	private function get_gift_subscription_url( $subscription_id ) {
+		return wc_get_endpoint_url( Mindello_Gift_Subscriptions::ACCOUNT_ENDPOINT, absint( $subscription_id ), wc_get_page_permalink( 'myaccount' ) );
+	}
+}

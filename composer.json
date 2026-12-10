@@ -1,0 +1,17 @@
+{
+    "name": "mindello/wp-gift-subscription",
+    "description": "WordPress addon to purchase Subscriptions for WooCommerce subscriptions for another user.",
+    "type": "wordpress-plugin",
+    "license": "GPL-2.0-or-later",
+    "require-dev": {
+        "doctrine/instantiator": "^1.5",
+        "phpunit/phpunit": "^9.6",
+        "wp-phpunit/wp-phpunit": "^6.0",
+        "yoast/phpunit-polyfills": "^2.0"
+    },
+    "scripts": {
+        "lint": "find src tests -name '*.php' -print0 | xargs -0 -n1 php -l",
+        "test": "phpunit",
+        "test:coverage": "@php -d xdebug.mode=coverage vendor/bin/phpunit --coverage-text --coverage-clover coverage/clover.xml --coverage-html coverage/html"
+    }
+}

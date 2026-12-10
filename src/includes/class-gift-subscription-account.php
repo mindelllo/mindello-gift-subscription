@@ -170,11 +170,12 @@ class Mindello_Gift_Subscription_Account {
 							<?php
 							$gift_subscription_id = absint( $gift_subscription_id );
 							$subscription         = wc_get_order( $gift_subscription_id );
-							if ( ! $subscription ) {
+							$parties              = $this->get_valid_gift_subscription_parties( $gift_subscription_id );
+							if ( ! $subscription || ! $parties || get_current_user_id() !== $parties['purchaser_id'] ) {
 								continue;
 							}
 							$parent_order_id = is_callable( array( $subscription, 'get_parent_id' ) ) ? absint( $subscription->get_parent_id() ) : 0;
-							$beneficiary     = get_user_by( 'id', $this->get_subscription_beneficiary_id( $subscription ) );
+							$beneficiary     = get_user_by( 'id', $parties['beneficiary_id'] );
 							$status          = (string) wps_sfw_get_meta_data( $gift_subscription_id, 'wps_subscription_status', true );
 							$next_payment    = absint( wps_sfw_get_meta_data( $gift_subscription_id, 'wps_next_payment_date', true ) );
 							if ( 'cancelled' === $status ) {
@@ -337,8 +338,8 @@ class Mindello_Gift_Subscription_Account {
 	 * @return void
 	 */
 	private function render_gift_subscription_detail( $subscription_id ) {
-		$parties = $this->get_subscription_parties( $subscription_id );
-		if ( ! $parties || ! wps_sfw_check_valid_subscription( $subscription_id ) ) {
+		$parties = $this->get_valid_gift_subscription_parties( $subscription_id );
+		if ( ! $parties ) {
 			wc_print_notice( __( 'This is not a valid gift subscription.', 'mindello-gift-subscription' ), 'error' );
 			return;
 		}
@@ -567,6 +568,21 @@ class Mindello_Gift_Subscription_Account {
 			'purchaser_id'   => $purchaser_id,
 			'beneficiary_id' => $beneficiary_id,
 		);
+	}
+
+	/**
+	 * Return the parties only when the order is a valid subscription.
+	 *
+	 * @param int $subscription_id Subscription ID.
+	 * @return array
+	 */
+	private function get_valid_gift_subscription_parties( $subscription_id ) {
+		$parties = $this->get_subscription_parties( $subscription_id );
+		if ( ! $parties || ! function_exists( 'wps_sfw_check_valid_subscription' ) || ! wps_sfw_check_valid_subscription( absint( $subscription_id ) ) ) {
+			return array();
+		}
+
+		return $parties;
 	}
 
 	/**

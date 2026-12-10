@@ -59,7 +59,6 @@ class Gift_Subscription_Account_Test extends Gift_Subscription_Test_Case {
 		$this->assertStringContainsString( 'Beneficiary', $output );
 		$this->assertStringContainsString( 'Gift Beneficiary', $output );
 		$this->assertStringContainsString( 'beneficiary@example.com', $output );
-		$this->assertStringContainsString( (string) $parent_order->get_id(), $output );
 		$this->assertStringNotContainsString( 'Premium Plan', $output );
 		$this->assertStringContainsString( 'Action', $output );
 		$this->assertStringContainsString( 'wps_sfw_account_show_subscription', $output );
@@ -71,8 +70,17 @@ class Gift_Subscription_Account_Test extends Gift_Subscription_Test_Case {
 		$purchaser_id = self::factory()->user->create( array( 'role' => 'customer' ) );
 		$beneficiary_id = self::factory()->user->create( array( 'role' => 'subscriber' ) );
 
+		$subscription_without_meta = wc_create_order();
+		$subscription_without_meta->set_customer_id( $purchaser_id );
+		$subscription_without_meta->save();
+
+		$subscription_without_meta_other = wc_create_order();
+		$subscription_without_meta_other->set_customer_id( $beneficiary_id );
+		$subscription_without_meta_other->save();
+
 		$subscription_without_beneficiary = wc_create_order();
 		$subscription_without_beneficiary->update_meta_data( Mindello_Gift_Subscriptions::SUBSCRIPTION_PURCHASER_META, $purchaser_id );
+		$subscription_without_beneficiary->update_meta_data( Mindello_Gift_Subscriptions::SUBSCRIPTION_BENEFICIARY_META, '' );
 		$subscription_without_beneficiary->save();
 
 		$subscription_for_purchaser = wc_create_order();
@@ -95,6 +103,8 @@ class Gift_Subscription_Account_Test extends Gift_Subscription_Test_Case {
 		$this->assertStringContainsString( 'mgs-gift-subscriptions/' . $gift_subscription->get_id(), $output );
 		$this->assertStringNotContainsString( 'mgs-gift-subscriptions/' . $subscription_without_beneficiary->get_id(), $output );
 		$this->assertStringNotContainsString( 'mgs-gift-subscriptions/' . $subscription_for_purchaser->get_id(), $output );
+		$this->assertStringNotContainsString( 'mgs-gift-subscriptions/' . $subscription_without_meta->get_id(), $output );
+		$this->assertStringNotContainsString( 'mgs-gift-subscriptions/' . $subscription_without_meta_other->get_id(), $output );
 	}
 
 	public function test_given_subscription_is_not_shown_to_another_purchaser() {

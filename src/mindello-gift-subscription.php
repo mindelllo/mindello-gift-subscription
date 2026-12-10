@@ -6,6 +6,7 @@
  * Author: Mindello
  * License: GPL-2.0-or-later
  * Text Domain: mindello-gift-subscription
+ * Domain Path: /languages
  * Requires Plugins: woocommerce, subscriptions-for-woocommerce
  * Requires at least: 6.7
  * Requires PHP: 7.4
@@ -24,6 +25,11 @@ require_once __DIR__ . '/includes/class-gift-subscription-lifecycle.php';
 require_once __DIR__ . '/includes/class-gift-subscription-account.php';
 require_once __DIR__ . '/includes/class-gift-subscriptions.php';
 
+function mgs_load_textdomain() {
+	load_plugin_textdomain( 'mindello-gift-subscription', false, dirname( plugin_basename( MGS_PLUGIN_FILE ) ) . '/languages' );
+}
+
 register_activation_hook( MGS_PLUGIN_FILE, array( 'Mindello_Gift_Subscriptions', 'activate' ) );
 
 add_action( 'plugins_loaded', array( 'Mindello_Gift_Subscriptions', 'bootstrap' ) );
+add_action( 'init', 'mgs_load_textdomain' );

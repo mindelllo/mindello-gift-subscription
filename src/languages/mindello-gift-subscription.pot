@@ -1,0 +1,171 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: Mindello - Gift Subscriptions 1.0.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"X-Domain: mindello-gift-subscription\n"
+
+msgid "Gift Subscriptions"
+msgstr ""
+
+msgid "Choose which account roles can purchase a subscription for another existing user."
+msgstr ""
+
+msgid "Allowed roles"
+msgstr ""
+
+msgid "Subscription recipient"
+msgstr ""
+
+msgid "Recipient account email (leave blank to subscribe yourself)"
+msgstr ""
+
+msgid "Recipient account email"
+msgstr ""
+
+msgid "Your account is not allowed to purchase subscriptions for another user."
+msgstr ""
+
+msgid "Enter a valid email address for the subscription recipient."
+msgstr ""
+
+msgid "The recipient must have an existing account on this site."
+msgstr ""
+
+msgid "Leave the recipient field blank to purchase the subscription for yourself."
+msgstr ""
+
+msgid "Subscriptions given"
+msgstr ""
+
+msgid "Beneficiary"
+msgstr ""
+
+msgid "Given by"
+msgstr ""
+
+msgid "Purchaser"
+msgstr ""
+
+msgid "Subscription parties"
+msgstr ""
+
+msgid "We could not load your subscriptions. Please try again later."
+msgstr ""
+
+msgid "You have not given any subscriptions yet."
+msgstr ""
+
+msgid "Subscription"
+msgstr ""
+
+msgid "Status"
+msgstr ""
+
+msgid "Next payment"
+msgstr ""
+
+msgid "Total"
+msgstr ""
+
+msgid "Action"
+msgstr ""
+
+msgid "Show"
+msgstr ""
+
+msgid "Only the purchaser can manage the payment method for this gift subscription."
+msgstr ""
+
+msgid "This cancellation link is invalid or has expired."
+msgstr ""
+
+msgid "Only the purchaser can manage this gift subscription."
+msgstr ""
+
+msgid "This subscription cannot be cancelled in its current status."
+msgstr ""
+
+msgid "Subscription cancelled successfully."
+msgstr ""
+
+msgid "This is not a valid gift subscription."
+msgstr ""
+
+msgid "You are not allowed to view this subscription."
+msgstr ""
+
+msgid "This subscription could not be loaded."
+msgstr ""
+
+msgid "Back to subscriptions given"
+msgstr ""
+
+msgid "Subscription Details"
+msgstr ""
+
+msgid "Created"
+msgstr ""
+
+msgid "Expiry"
+msgstr ""
+
+msgid "Trial End Date"
+msgstr ""
+
+msgid "Payment method"
+msgstr ""
+
+msgid "Not set"
+msgstr ""
+
+msgid "Actions"
+msgstr ""
+
+msgid "Add payment method"
+msgstr ""
+
+msgid "Cancel"
+msgstr ""
+
+msgid "Subscription Order Details"
+msgstr ""
+
+msgid "Product Name"
+msgstr ""
+
+msgid "Subtotal"
+msgstr ""
+
+msgid "Tax"
+msgstr ""
+
+msgid "Shipping"
+msgstr ""
+
+msgid "Active"
+msgstr ""
+
+msgid "On hold"
+msgstr ""
+
+msgid "Paused"
+msgstr ""
+
+msgid "Cancelled"
+msgstr ""
+
+msgid "Expired"
+msgstr ""
+
+msgid "Pending"
+msgstr ""
+
+msgid "Previous"
+msgstr ""
+
+msgid "Next"
+msgstr ""
+
+msgid "Mindello - Gift Subscriptions requires WooCommerce and Subscriptions for WooCommerce to be active."
+msgstr ""

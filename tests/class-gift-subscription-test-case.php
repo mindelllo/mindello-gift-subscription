@@ -4,7 +4,10 @@ if ( ! class_exists( 'WC_Order' ) ) {
 	class WC_Order {
 		private $id;
 		private $customer_id = 0;
+		private $parent_id = 0;
 		private $meta_data   = array();
+		private $total       = 0;
+		private $payment_method = '';
 
 		public function __construct( $id ) {
 			$this->id = $id;
@@ -22,12 +25,56 @@ if ( ! class_exists( 'WC_Order' ) ) {
 			return $this->customer_id;
 		}
 
+		public function set_parent_id( $parent_id ) {
+			$this->parent_id = absint( $parent_id );
+		}
+
+		public function get_parent_id() {
+			return $this->parent_id;
+		}
+
 		public function update_meta_data( $key, $value ) {
 			$this->meta_data[ $key ] = $value;
 		}
 
 		public function get_meta( $key, $single = true ) {
 			return isset( $this->meta_data[ $key ] ) ? $this->meta_data[ $key ] : '';
+		}
+
+		public function get_total() {
+			return $this->total;
+		}
+
+		public function get_currency() {
+			return 'USD';
+		}
+
+		public function set_payment_method( $payment_method ) {
+			$this->payment_method = (string) $payment_method;
+		}
+
+		public function get_payment_method() {
+			return $this->payment_method;
+		}
+
+		public function get_payment_method_title() {
+			return $this->payment_method ? 'Credit Card' : '';
+		}
+
+		public function get_checkout_payment_url() {
+			return '/checkout/order-pay/' . $this->id . '/?pay_for_order=true';
+		}
+
+		public function get_items() {
+			return array();
+		}
+
+		public function get_total_tax() {
+			return 0;
+		}
+
+		public function get_shipping_total() {
+			return 0;
 		}
 
 		public function save() {
@@ -53,6 +100,10 @@ if ( ! class_exists( 'Gift_Subscription_Test_Order_Store' ) ) {
 			return isset( self::$orders[ $order_id ] ) ? self::$orders[ $order_id ] : false;
 		}
 
+		public static function all() {
+			return self::$orders;
+		}
+
 		public static function reset() {
 			self::$orders = array();
 			self::$next_id = 1;
@@ -69,6 +120,80 @@ if ( ! function_exists( 'wc_get_order' ) ) {
 if ( ! function_exists( 'wc_create_order' ) ) {
 	function wc_create_order() {
 		return Gift_Subscription_Test_Order_Store::create();
+	}
+}
+
+if ( ! function_exists( 'wc_get_orders' ) ) {
+	function wc_get_orders( $args ) {
+		$orders = Gift_Subscription_Test_Order_Store::all();
+		if ( isset( $args['customer_id'] ) ) {
+			$orders = array_filter(
+				$orders,
+				static function ( $order ) use ( $args ) {
+					return (int) $args['customer_id'] === (int) $order->get_customer_id();
+				}
+			);
+		}
+
+		if ( ! empty( $args['meta_query'] ) ) {
+			foreach ( $args['meta_query'] as $condition ) {
+				$orders = array_filter(
+					$orders,
+					static function ( $order ) use ( $condition ) {
+						return (string) $condition['value'] === (string) $order->get_meta( $condition['key'], true );
+					}
+				);
+			}
+		}
+
+		$ids = array_map(
+			static function ( $order ) {
+				return $order->get_id();
+			},
+			array_values( $orders )
+		);
+		if ( ! empty( $args['paginate'] ) ) {
+			$limit = max( 1, (int) $args['limit'] );
+			$page  = max( 1, (int) $args['page'] );
+			return (object) array(
+				'orders'        => array_slice( $ids, ( $page - 1 ) * $limit, $limit ),
+				'total'         => count( $ids ),
+				'max_num_pages' => (int) ceil( count( $ids ) / $limit ),
+			);
+		}
+
+		return 'ids' === $args['return'] ? $ids : array_values( $orders );
+	}
+}
+
+if ( ! function_exists( 'wps_sfw_get_meta_data' ) ) {
+	function wps_sfw_get_meta_data( $order_id, $key, $single = true ) {
+		$order = wc_get_order( $order_id );
+		return $order ? $order->get_meta( $key, $single ) : '';
+	}
+}
+
+if ( ! function_exists( 'wps_sfw_check_valid_subscription' ) ) {
+	function wps_sfw_check_valid_subscription( $subscription_id ) {
+		return (bool) wc_get_order( $subscription_id );
+	}
+}
+
+if ( ! function_exists( 'wc_price' ) ) {
+	function wc_price( $price, $args = array() ) {
+		return (string) $price;
+	}
+}
+
+if ( ! function_exists( 'wc_get_page_permalink' ) ) {
+	function wc_get_page_permalink( $page ) {
+		return '/my-account/';
+	}
+}
+
+if ( ! function_exists( 'wc_get_endpoint_url' ) ) {
+	function wc_get_endpoint_url( $endpoint, $value = '', $permalink = '' ) {
+		return rtrim( $permalink, '/' ) . '/' . $endpoint . ( $value ? '/' . $value : '' ) . '/';
 	}
 }
 

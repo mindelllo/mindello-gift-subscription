@@ -1,0 +1,174 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: Mindello - Gift Subscriptions 1.0.0\n"
+"Language: pt_BR\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n > 1);\n"
+"X-Domain: mindello-gift-subscription\n"
+
+msgid "Gift Subscriptions"
+msgstr "Assinaturas para presente"
+
+msgid "Choose which account roles can purchase a subscription for another existing user."
+msgstr "Escolha quais perfis de usuário podem comprar uma assinatura para outra conta existente."
+
+msgid "Allowed roles"
+msgstr "Perfis permitidos"
+
+msgid "Subscription recipient"
+msgstr "Destinatário da assinatura"
+
+msgid "Recipient account email (leave blank to subscribe yourself)"
+msgstr "E-mail da conta beneficiária (deixe em branco para assinar para você)"
+
+msgid "Recipient account email"
+msgstr "E-mail da conta beneficiária"
+
+msgid "Your account is not allowed to purchase subscriptions for another user."
+msgstr "Sua conta não tem permissão para comprar assinaturas para outro usuário."
+
+msgid "Enter a valid email address for the subscription recipient."
+msgstr "Informe um endereço de e-mail válido para o destinatário da assinatura."
+
+msgid "The recipient must have an existing account on this site."
+msgstr "O destinatário precisa ter uma conta existente neste site."
+
+msgid "Leave the recipient field blank to purchase the subscription for yourself."
+msgstr "Deixe o campo de destinatário em branco para comprar a assinatura para você."
+
+msgid "Subscriptions given"
+msgstr "Assinaturas presenteadas"
+
+msgid "Beneficiary"
+msgstr "Beneficiário"
+
+msgid "Given by"
+msgstr "Presente dado por"
+
+msgid "Purchaser"
+msgstr "Comprador"
+
+msgid "Subscription parties"
+msgstr "Participantes da assinatura"
+
+msgid "We could not load your subscriptions. Please try again later."
+msgstr "Não foi possível carregar suas assinaturas. Tente novamente mais tarde."
+
+msgid "You have not given any subscriptions yet."
+msgstr "Você ainda não presenteou nenhuma assinatura."
+
+msgid "Subscription"
+msgstr "Assinatura"
+
+msgid "Status"
+msgstr "Status"
+
+msgid "Next payment"
+msgstr "Próximo pagamento"
+
+msgid "Total"
+msgstr "Total"
+
+msgid "Action"
+msgstr "Ação"
+
+msgid "Show"
+msgstr "Ver"
+
+msgid "Only the purchaser can manage the payment method for this gift subscription."
+msgstr "Somente o comprador pode gerenciar a forma de pagamento desta assinatura presenteada."
+
+msgid "This cancellation link is invalid or has expired."
+msgstr "Este link de cancelamento é inválido ou expirou."
+
+msgid "Only the purchaser can manage this gift subscription."
+msgstr "Somente o comprador pode gerenciar esta assinatura presenteada."
+
+msgid "This subscription cannot be cancelled in its current status."
+msgstr "Esta assinatura não pode ser cancelada no status atual."
+
+msgid "Subscription cancelled successfully."
+msgstr "Assinatura cancelada com sucesso."
+
+msgid "This is not a valid gift subscription."
+msgstr "Esta não é uma assinatura presenteada válida."
+
+msgid "You are not allowed to view this subscription."
+msgstr "Você não tem permissão para visualizar esta assinatura."
+
+msgid "This subscription could not be loaded."
+msgstr "Não foi possível carregar esta assinatura."
+
+msgid "Back to subscriptions given"
+msgstr "Voltar às assinaturas presenteadas"
+
+msgid "Subscription Details"
+msgstr "Detalhes da assinatura"
+
+msgid "Created"
+msgstr "Criada"
+
+msgid "Expiry"
+msgstr "Vencimento"
+
+msgid "Trial End Date"
+msgstr "Término do período de teste"
+
+msgid "Payment method"
+msgstr "Forma de pagamento"
+
+msgid "Not set"
+msgstr "Não definida"
+
+msgid "Actions"
+msgstr "Ações"
+
+msgid "Add payment method"
+msgstr "Adicionar forma de pagamento"
+
+msgid "Cancel"
+msgstr "Cancelar"
+
+msgid "Subscription Order Details"
+msgstr "Detalhes do pedido da assinatura"
+
+msgid "Product Name"
+msgstr "Nome do produto"
+
+msgid "Subtotal"
+msgstr "Subtotal"
+
+msgid "Tax"
+msgstr "Imposto"
+
+msgid "Shipping"
+msgstr "Frete"
+
+msgid "Active"
+msgstr "Ativa"
+
+msgid "On hold"
+msgstr "Suspensa"
+
+msgid "Paused"
+msgstr "Pausada"
+
+msgid "Cancelled"
+msgstr "Cancelada"
+
+msgid "Expired"
+msgstr "Expirada"
+
+msgid "Pending"
+msgstr "Pendente"
+
+msgid "Previous"
+msgstr "Anterior"
+
+msgid "Next"
+msgstr "Próxima"
+
+msgid "Mindello - Gift Subscriptions requires WooCommerce and Subscriptions for WooCommerce to be active."
+msgstr "Mindello - Gift Subscriptions requer que WooCommerce e Subscriptions for WooCommerce estejam ativos."

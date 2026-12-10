@@ -3,6 +3,67 @@
 require_once __DIR__ . '/class-gift-subscription-test-case.php';
 
 class Gift_Subscription_Account_Test extends Gift_Subscription_Test_Case {
+	public function test_subscriptions_menu_keeps_the_native_endpoint() {
+		$purchaser_id = self::factory()->user->create( array( 'role' => 'customer' ) );
+		$subscription = wc_create_order();
+		$subscription->update_meta_data( Mindello_Gift_Subscriptions::SUBSCRIPTION_PURCHASER_META, $purchaser_id );
+		$subscription->save();
+		wp_set_current_user( $purchaser_id );
+
+		$items = $this->account->add_account_menu_item(
+			array(
+				'dashboard'         => 'Dashboard',
+				'wps_subscriptions' => 'Subscriptions',
+				'orders'            => 'Orders',
+			)
+		);
+
+		$this->assertSame(
+			array( 'dashboard', 'wps_subscriptions', Mindello_Gift_Subscriptions::ACCOUNT_ENDPOINT, 'orders' ),
+			array_keys( $items )
+		);
+		$this->assertSame( 'Subscriptions', $items['wps_subscriptions'] );
+	}
+
+	public function test_given_subscriptions_table_matches_native_style_and_shows_beneficiary_and_actions() {
+		$purchaser_id = self::factory()->user->create( array( 'role' => 'customer' ) );
+		$beneficiary_id = self::factory()->user->create(
+			array(
+				'role'         => 'subscriber',
+				'display_name' => 'Gift Beneficiary',
+				'user_email'   => 'beneficiary@example.com',
+			)
+		);
+		$parent_order = wc_create_order();
+		$subscription   = wc_create_order();
+		$subscription->set_parent_id( $parent_order->get_id() );
+		$subscription->set_customer_id( $beneficiary_id );
+		$subscription->update_meta_data( Mindello_Gift_Subscriptions::SUBSCRIPTION_PURCHASER_META, $purchaser_id );
+		$subscription->update_meta_data( Mindello_Gift_Subscriptions::SUBSCRIPTION_BENEFICIARY_META, $beneficiary_id );
+		$subscription->update_meta_data( 'product_name', 'Premium Plan' );
+		$subscription->update_meta_data( 'wps_subscription_status', 'active' );
+		$subscription->save();
+		wp_set_current_user( $purchaser_id );
+
+		ob_start();
+		$this->account->render_gift_subscriptions_endpoint();
+		$output = ob_get_clean();
+
+		$this->assertStringContainsString( 'wps_sfw_account_wrap wps_sfw_account_additional_wrap', $output );
+		$this->assertStringContainsString( '<table>', $output );
+		$this->assertStringNotContainsString( 'shop_table shop_table_responsive my_account_orders', $output );
+		$this->assertStringContainsString( 'wps_sfw_account_row woocommerce-orders-table__row', $output );
+		$this->assertStringContainsString( 'Beneficiary', $output );
+		$this->assertStringContainsString( 'Gift Beneficiary', $output );
+		$this->assertStringContainsString( 'beneficiary@example.com', $output );
+		$this->assertStringContainsString( (string) $parent_order->get_id(), $output );
+		$this->assertStringNotContainsString( 'Premium Plan', $output );
+		$this->assertStringContainsString( 'Action', $output );
+		$this->assertStringContainsString( 'wps_sfw_account_show_subscription', $output );
+		$this->assertStringContainsString( 'Show', $output );
+		$this->assertStringContainsString( 'mgs-gift-subscriptions/' . $subscription->get_id(), $output );
+	}
+
 	public function test_subscription_details_show_the_other_party_to_each_gift_participant() {
 		$purchaser_id = self::factory()->user->create(
 			array(
@@ -46,5 +107,79 @@ class Gift_Subscription_Account_Test extends Gift_Subscription_Test_Case {
 		$output = ob_get_clean();
 
 		$this->assertSame( '', $output );
+	}
+
+	public function test_given_subscription_details_use_the_native_details_layout() {
+		$purchaser_id = self::factory()->user->create(
+			array(
+				'role'       => 'customer',
+				'user_email' => 'purchaser@example.com',
+			)
+		);
+		$beneficiary_id = self::factory()->user->create(
+			array(
+				'role'       => 'subscriber',
+				'user_email' => 'beneficiary@example.com',
+			)
+		);
+		$subscription   = wc_create_order();
+		$subscription->set_customer_id( $beneficiary_id );
+		$subscription->update_meta_data( Mindello_Gift_Subscriptions::SUBSCRIPTION_PURCHASER_META, $purchaser_id );
+		$subscription->update_meta_data( Mindello_Gift_Subscriptions::SUBSCRIPTION_BENEFICIARY_META, $beneficiary_id );
+		$subscription->update_meta_data( 'product_name', 'Premium Plan' );
+		$subscription->update_meta_data( 'wps_subscription_status', 'active' );
+		$subscription->save();
+		wp_set_current_user( $beneficiary_id );
+
+		ob_start();
+		$this->account->render_gift_subscriptions_endpoint( (string) $subscription->get_id() );
+		$output = ob_get_clean();
+
+		$this->assertStringContainsString( 'wps_sfw_sub_detail_back', $output );
+		$this->assertStringContainsString( 'wps_sfw_details_wrap-parent', $output );
+		$this->assertStringContainsString( 'shop_table wps_sfw_details', $output );
+		$this->assertStringContainsString( 'shop_table wps_sfw_order_details', $output );
+		$this->assertStringContainsString( 'Subscription Details', $output );
+		$this->assertStringContainsString( 'Subscription Order Details', $output );
+		$this->assertStringContainsString( 'Given by', $output );
+		$this->assertStringContainsString( 'purchaser@example.com', $output );
+		$this->assertStringContainsString( 'Premium Plan', $output );
+		$this->assertStringNotContainsString( 'mgs-gift-subscription-actions', $output );
+	}
+
+	public function test_payment_method_action_matches_native_subscription_rule() {
+		$purchaser_id = self::factory()->user->create( array( 'role' => 'customer' ) );
+		$beneficiary_id = self::factory()->user->create( array( 'role' => 'subscriber' ) );
+		wp_set_current_user( $purchaser_id );
+
+		$subscription_with_payment_method = wc_create_order();
+		$subscription_with_payment_method->set_customer_id( $beneficiary_id );
+		$subscription_with_payment_method->set_payment_method( 'stripe' );
+		$subscription_with_payment_method->update_meta_data( Mindello_Gift_Subscriptions::SUBSCRIPTION_PURCHASER_META, $purchaser_id );
+		$subscription_with_payment_method->update_meta_data( Mindello_Gift_Subscriptions::SUBSCRIPTION_BENEFICIARY_META, $beneficiary_id );
+		$subscription_with_payment_method->update_meta_data( 'wps_subscription_status', 'active' );
+		$subscription_with_payment_method->save();
+
+		ob_start();
+		$this->account->render_gift_subscriptions_endpoint( (string) $subscription_with_payment_method->get_id() );
+		$output = ob_get_clean();
+
+		$this->assertStringNotContainsString( 'wps_sfw_add_payment_url', $output );
+		$this->assertStringNotContainsString( 'Update payment method', $output );
+
+		$subscription_without_payment_method = wc_create_order();
+		$subscription_without_payment_method->set_customer_id( $beneficiary_id );
+		$subscription_without_payment_method->update_meta_data( Mindello_Gift_Subscriptions::SUBSCRIPTION_PURCHASER_META, $purchaser_id );
+		$subscription_without_payment_method->update_meta_data( Mindello_Gift_Subscriptions::SUBSCRIPTION_BENEFICIARY_META, $beneficiary_id );
+		$subscription_without_payment_method->update_meta_data( 'wps_subscription_status', 'active' );
+		$subscription_without_payment_method->save();
+
+		ob_start();
+		$this->account->render_gift_subscriptions_endpoint( (string) $subscription_without_payment_method->get_id() );
+		$output = ob_get_clean();
+
+		$this->assertStringContainsString( 'wps_sfw_add_payment_url', $output );
+		$this->assertStringContainsString( 'Add payment method', $output );
+		$this->assertStringNotContainsString( 'Update payment method', $output );
 	}
 }

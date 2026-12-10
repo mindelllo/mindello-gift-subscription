@@ -512,9 +512,15 @@ class Mindello_Gift_Subscription_Account {
 				'orderby'   => 'date',
 				'order'     => 'DESC',
 				'meta_query' => array(
+					'relation' => 'AND',
 					array(
 						'key'   => Mindello_Gift_Subscriptions::SUBSCRIPTION_PURCHASER_META,
 						'value' => absint( $purchaser_id ),
+					),
+					array(
+						'key'     => Mindello_Gift_Subscriptions::SUBSCRIPTION_BENEFICIARY_META,
+						'value'   => absint( $purchaser_id ),
+						'compare' => '!=',
 					),
 				),
 			)

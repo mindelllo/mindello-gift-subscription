@@ -41,6 +41,10 @@ if ( ! class_exists( 'WC_Order' ) ) {
 			return isset( $this->meta_data[ $key ] ) ? $this->meta_data[ $key ] : '';
 		}
 
+		public function meta_exists( $key ) {
+			return isset( $this->meta_data[ $key ] );
+		}
+
 		public function get_total() {
 			return $this->total;
 		}
@@ -137,10 +141,22 @@ if ( ! function_exists( 'wc_get_orders' ) ) {
 
 		if ( ! empty( $args['meta_query'] ) ) {
 			foreach ( $args['meta_query'] as $condition ) {
+				if ( ! is_array( $condition ) ) {
+					continue;
+				}
+
 				$orders = array_filter(
 					$orders,
 					static function ( $order ) use ( $condition ) {
-						return (string) $condition['value'] === (string) $order->get_meta( $condition['key'], true );
+						$meta_value = (string) $order->get_meta( $condition['key'], true );
+						$value      = isset( $condition['value'] ) ? (string) $condition['value'] : '';
+						$compare    = isset( $condition['compare'] ) ? $condition['compare'] : '=';
+
+						if ( '!=' === $compare ) {
+							return $order->meta_exists( $condition['key'] ) && $value !== $meta_value;
+						}
+
+						return $value === $meta_value;
 					}
 				);
 			}

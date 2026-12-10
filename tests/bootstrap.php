@@ -10,7 +10,7 @@ if ( ! file_exists( $tests_dir . '/includes/functions.php' ) ) {
 	exit( 1 );
 }
 
-define( 'WP_TESTS_CONFIG_FILE_PATH', $tests_dir . '/wp-tests-config.php' );
+define( 'WP_TESTS_CONFIG_FILE_PATH', dirname( __DIR__ ) . '/tests/wp-tests-config.php' );
 
 require_once $tests_dir . '/includes/functions.php';
 

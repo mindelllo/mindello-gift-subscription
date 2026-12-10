@@ -2,7 +2,7 @@
     "name": "mindello/wp-gift-subscription",
     "description": "WordPress addon to purchase Subscriptions for WooCommerce subscriptions for another user.",
     "type": "wordpress-plugin",
-    "license": "GPL-2.0-or-later",
+    "license": "GPL-3.0",
     "require-dev": {
         "doctrine/instantiator": "^1.5",
         "phpunit/phpunit": "^9.6",

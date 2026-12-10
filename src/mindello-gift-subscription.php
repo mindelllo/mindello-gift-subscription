@@ -4,7 +4,8 @@
  * Description: Permite que perfis autorizados comprem assinaturas para outros usuários usando Subscriptions for WooCommerce.
  * Version: 1.0.0
  * Author: Mindello
- * License: GPL-2.0-or-later
+ * License: GPL-3.0
+ * License URI: https://www.gnu.org/licenses/gpl-3.0.html
  * Text Domain: mindello-gift-subscription
  * Domain Path: /languages
  * Requires Plugins: woocommerce, subscriptions-for-woocommerce

@@ -37,6 +37,10 @@ if ( ! class_exists( 'WC_Order' ) ) {
 			$this->meta_data[ $key ] = $value;
 		}
 
+		public function delete_meta_data( $key ) {
+			unset( $this->meta_data[ $key ] );
+		}
+
 		public function get_meta( $key, $single = true ) {
 			return isset( $this->meta_data[ $key ] ) ? $this->meta_data[ $key ] : '';
 		}
@@ -152,6 +156,10 @@ if ( ! function_exists( 'wc_get_orders' ) ) {
 						$value      = isset( $condition['value'] ) ? (string) $condition['value'] : '';
 						$compare    = isset( $condition['compare'] ) ? $condition['compare'] : '=';
 
+						if ( 'EXISTS' === $compare ) {
+							return $order->meta_exists( $condition['key'] );
+						}
+
 						if ( '!=' === $compare ) {
 							return $order->meta_exists( $condition['key'] ) && $value !== $meta_value;
 						}
@@ -240,6 +248,10 @@ abstract class Gift_Subscription_Test_Case extends WP_UnitTestCase {
 
 	public function tear_down() {
 		delete_option( Mindello_Gift_Subscriptions::OPTION_ALLOWED_ROLES );
+		delete_option( Mindello_Gift_Subscriptions::OPTION_REWRITE_VERSION );
+		delete_option( Mindello_Gift_Subscriptions::OPTION_DB_VERSION );
+		delete_option( 'mgs_allowed_roles' );
+		delete_option( 'mgs_rewrite_version' );
 		remove_role( 'customer' );
 		parent::tear_down();
 	}

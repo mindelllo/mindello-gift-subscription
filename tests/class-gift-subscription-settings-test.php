@@ -18,4 +18,24 @@ class Gift_Subscription_Settings_Test extends Gift_Subscription_Test_Case {
 		$this->assertSame( array( 'customer' ), $roles );
 		$this->assertSame( array(), $this->settings->sanitize_allowed_roles( 'customer' ) );
 	}
+
+	public function test_uninstall_removes_plugin_options() {
+		update_option( Mindello_Gift_Subscriptions::OPTION_ALLOWED_ROLES, array( 'customer' ) );
+		update_option( Mindello_Gift_Subscriptions::OPTION_REWRITE_VERSION, Mindello_Gift_Subscriptions::REWRITE_VERSION );
+		update_option( Mindello_Gift_Subscriptions::OPTION_DB_VERSION, Mindello_Gift_Subscription_Migrator::DB_VERSION );
+		update_option( 'mgs_allowed_roles', array( 'customer' ) );
+		update_option( 'mgs_rewrite_version', '1' );
+
+		if ( ! defined( 'WP_UNINSTALL_PLUGIN' ) ) {
+			define( 'WP_UNINSTALL_PLUGIN', 'mindello-gift-subscription/mindello-gift-subscription.php' );
+		}
+
+		require dirname( __DIR__ ) . '/src/uninstall.php';
+
+		$this->assertFalse( get_option( Mindello_Gift_Subscriptions::OPTION_ALLOWED_ROLES, false ) );
+		$this->assertFalse( get_option( Mindello_Gift_Subscriptions::OPTION_REWRITE_VERSION, false ) );
+		$this->assertFalse( get_option( Mindello_Gift_Subscriptions::OPTION_DB_VERSION, false ) );
+		$this->assertFalse( get_option( 'mgs_allowed_roles', false ) );
+		$this->assertFalse( get_option( 'mgs_rewrite_version', false ) );
+	}
 }

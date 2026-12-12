@@ -64,7 +64,7 @@ class Gift_Subscription_Account_Test extends Gift_Subscription_Test_Case {
 		$this->assertStringContainsString( 'Action', $output );
 		$this->assertStringContainsString( 'wps_sfw_account_show_subscription', $output );
 		$this->assertStringContainsString( 'Show', $output );
-		$this->assertStringContainsString( 'mgs-gift-subscriptions/' . $subscription->get_id(), $output );
+		$this->assertStringContainsString( 'mgws-gift-subscriptions/' . $subscription->get_id(), $output );
 	}
 
 	public function test_given_subscriptions_list_excludes_subscriptions_that_are_not_gifts() {
@@ -101,11 +101,11 @@ class Gift_Subscription_Account_Test extends Gift_Subscription_Test_Case {
 		$this->account->render_gift_subscriptions_endpoint();
 		$output = ob_get_clean();
 
-		$this->assertStringContainsString( 'mgs-gift-subscriptions/' . $gift_subscription->get_id(), $output );
-		$this->assertStringNotContainsString( 'mgs-gift-subscriptions/' . $subscription_without_beneficiary->get_id(), $output );
-		$this->assertStringNotContainsString( 'mgs-gift-subscriptions/' . $subscription_for_purchaser->get_id(), $output );
-		$this->assertStringNotContainsString( 'mgs-gift-subscriptions/' . $subscription_without_meta->get_id(), $output );
-		$this->assertStringNotContainsString( 'mgs-gift-subscriptions/' . $subscription_without_meta_other->get_id(), $output );
+		$this->assertStringContainsString( 'mgws-gift-subscriptions/' . $gift_subscription->get_id(), $output );
+		$this->assertStringNotContainsString( 'mgws-gift-subscriptions/' . $subscription_without_beneficiary->get_id(), $output );
+		$this->assertStringNotContainsString( 'mgws-gift-subscriptions/' . $subscription_for_purchaser->get_id(), $output );
+		$this->assertStringNotContainsString( 'mgws-gift-subscriptions/' . $subscription_without_meta->get_id(), $output );
+		$this->assertStringNotContainsString( 'mgws-gift-subscriptions/' . $subscription_without_meta_other->get_id(), $output );
 	}
 
 	public function test_pagination_uses_only_valid_gift_subscriptions() {
@@ -161,7 +161,7 @@ class Gift_Subscription_Account_Test extends Gift_Subscription_Test_Case {
 		$output = ob_get_clean();
 
 		$this->assertStringContainsString( 'You have not given any subscriptions yet.', $output );
-		$this->assertStringNotContainsString( 'mgs-gift-subscriptions/' . $gift_subscription->get_id(), $output );
+		$this->assertStringNotContainsString( 'mgws-gift-subscriptions/' . $gift_subscription->get_id(), $output );
 		$this->assertStringNotContainsString( 'private-beneficiary@example.com', $output );
 	}
 
@@ -245,7 +245,7 @@ class Gift_Subscription_Account_Test extends Gift_Subscription_Test_Case {
 		$this->assertStringContainsString( 'Given by', $output );
 		$this->assertStringContainsString( 'purchaser@example.com', $output );
 		$this->assertStringContainsString( 'Premium Plan', $output );
-		$this->assertStringNotContainsString( 'mgs-gift-subscription-actions', $output );
+		$this->assertStringNotContainsString( 'mgws-gift-subscription-actions', $output );
 	}
 
 	public function test_payment_method_action_matches_native_subscription_rule() {
@@ -282,5 +282,41 @@ class Gift_Subscription_Account_Test extends Gift_Subscription_Test_Case {
 		$this->assertStringContainsString( 'wps_sfw_add_payment_url', $output );
 		$this->assertStringContainsString( 'Add payment method', $output );
 		$this->assertStringNotContainsString( 'Update payment method', $output );
+	}
+
+	public function test_pagination_registers_and_reads_public_query_var() {
+		$query_vars = $this->account->add_public_query_vars( array( 'paged' ) );
+		$this->assertContains( Mindello_Gift_Subscriptions::ACCOUNT_PAGE_QUERY_VAR, $query_vars );
+
+		$purchaser_id   = self::factory()->user->create( array( 'role' => 'customer' ) );
+		$beneficiary_id = self::factory()->user->create( array( 'role' => 'subscriber' ) );
+
+		$first_subscription = wc_create_order();
+		$first_subscription->set_customer_id( $beneficiary_id );
+		$first_subscription->update_meta_data( Mindello_Gift_Subscriptions::SUBSCRIPTION_PURCHASER_META, $purchaser_id );
+		$first_subscription->update_meta_data( Mindello_Gift_Subscriptions::SUBSCRIPTION_BENEFICIARY_META, $beneficiary_id );
+		$first_subscription->save();
+
+		$second_subscription = wc_create_order();
+		$second_subscription->set_customer_id( $beneficiary_id );
+		$second_subscription->update_meta_data( Mindello_Gift_Subscriptions::SUBSCRIPTION_PURCHASER_META, $purchaser_id );
+		$second_subscription->update_meta_data( Mindello_Gift_Subscriptions::SUBSCRIPTION_BENEFICIARY_META, $beneficiary_id );
+		$second_subscription->save();
+
+		$posts_per_page = get_option( 'posts_per_page', 10 );
+		update_option( 'posts_per_page', 1 );
+		wp_set_current_user( $purchaser_id );
+		set_query_var( Mindello_Gift_Subscriptions::ACCOUNT_PAGE_QUERY_VAR, 2 );
+
+		ob_start();
+		$this->account->render_gift_subscriptions_endpoint();
+		$output = ob_get_clean();
+
+		set_query_var( Mindello_Gift_Subscriptions::ACCOUNT_PAGE_QUERY_VAR, '' );
+		update_option( 'posts_per_page', $posts_per_page );
+
+		$this->assertStringContainsString( 'mgws-gift-subscriptions/' . $second_subscription->get_id(), $output );
+		$this->assertStringNotContainsString( 'mgws-gift-subscriptions/' . $first_subscription->get_id(), $output );
+		$this->assertStringContainsString( 'mgws_gift_page=1', $output );
 	}
 }

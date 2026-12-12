@@ -52,11 +52,13 @@ composer test:coverage
 The PHPUnit tests use the official WordPress test suite and require a test MySQL/MariaDB database. Continuous integration configures these services automatically.
 The coverage report is generated in `coverage/html/` and `coverage/clover.xml`.
 
-Plugin translations are in `src/languages/`. The `mindello-gift-subscription.pot` catalog is the template for new languages; the Brazilian Portuguese translation is distributed with the plugin.
+Translations are managed through WordPress.org (GlotPress).
 
-## Releases
+## Releases & WordPress.org Deployment
 
-Publish a release with a `vMAJOR.MINOR.PATCH` tag (for example, `v1.0.1`). The CD workflow builds and attaches an installable ZIP to the GitHub release.
+Publish a GitHub release with a `vMAJOR.MINOR.PATCH` tag (for example, `v1.0.1`). The CD workflow runs the CI checks first, then builds and attaches an installable ZIP to the GitHub release and deploys the release to the WordPress.org Plugin Directory SVN repository (when `SVN_USERNAME` and `SVN_PASSWORD` secrets are configured).
+
+WordPress.org visual assets (icons, banners, and screenshots) should be placed in `.wordpress-org/` at the repository root.
 
 ## License
 

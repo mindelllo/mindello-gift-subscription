@@ -43,18 +43,19 @@ class Mindello_Gift_Subscription_Checkout {
 			return;
 		}
 
-		echo '<div class="mgs-recipient-field">';
+		echo '<div class="mgws-recipient-field">';
 		echo '<h3>' . esc_html__( 'Subscription recipient', 'mindello-gift-subscription' ) . '</h3>';
+		wp_nonce_field( 'mgws_recipient_email', 'mgws_recipient_email_nonce' );
 		woocommerce_form_field(
-			'mgs_recipient_email',
+			'mgws_recipient_email',
 			array(
-				'type'        => 'email',
-				'class'       => array( 'form-row-wide' ),
-				'label'       => __( 'Recipient account email (leave blank to subscribe yourself)', 'mindello-gift-subscription' ),
-				'required'    => false,
+				'type'         => 'email',
+				'class'        => array( 'form-row-wide' ),
+				'label'        => __( 'Recipient account email (leave blank to subscribe yourself)', 'mindello-gift-subscription' ),
+				'required'     => false,
 				'autocomplete' => 'email',
 			),
-			$checkout->get_value( 'mgs_recipient_email' )
+			$checkout->get_value( 'mgws_recipient_email' )
 		);
 		echo '</div>';
 	}
@@ -205,20 +206,20 @@ class Mindello_Gift_Subscription_Checkout {
 	 */
 	private function get_recipient_email_error( $email, $purchaser_id ) {
 		if ( ! $purchaser_id || ! $this->settings->user_can_purchase_for_others( $purchaser_id ) ) {
-			return new WP_Error( 'mgs_unauthorized_gift', __( 'Your account is not allowed to purchase subscriptions for another user.', 'mindello-gift-subscription' ) );
+			return new WP_Error( 'mgws_unauthorized_gift', __( 'Your account is not allowed to purchase subscriptions for another user.', 'mindello-gift-subscription' ) );
 		}
 
 		if ( ! is_email( $email ) ) {
-			return new WP_Error( 'mgs_invalid_recipient_email', __( 'Enter a valid email address for the subscription recipient.', 'mindello-gift-subscription' ) );
+			return new WP_Error( 'mgws_invalid_recipient_email', __( 'Enter a valid email address for the subscription recipient.', 'mindello-gift-subscription' ) );
 		}
 
 		$recipient = get_user_by( 'email', $email );
 		if ( ! $recipient instanceof WP_User ) {
-			return new WP_Error( 'mgs_recipient_not_found', __( 'The recipient must have an existing account on this site.', 'mindello-gift-subscription' ) );
+			return new WP_Error( 'mgws_recipient_not_found', __( 'The recipient must have an existing account on this site.', 'mindello-gift-subscription' ) );
 		}
 
 		if ( (int) $recipient->ID === (int) $purchaser_id ) {
-			return new WP_Error( 'mgs_recipient_is_purchaser', __( 'Leave the recipient field blank to purchase the subscription for yourself.', 'mindello-gift-subscription' ) );
+			return new WP_Error( 'mgws_recipient_is_purchaser', __( 'Leave the recipient field blank to purchase the subscription for yourself.', 'mindello-gift-subscription' ) );
 		}
 
 		return null;
@@ -230,10 +231,18 @@ class Mindello_Gift_Subscription_Checkout {
 	 * @return string
 	 */
 	private function get_submitted_recipient_email() {
-		if ( ! isset( $_POST['mgs_recipient_email'] ) || ! is_string( $_POST['mgs_recipient_email'] ) ) {
+		$nonce = isset( $_POST['mgws_recipient_email_nonce'] ) && is_string( $_POST['mgws_recipient_email_nonce'] )
+			? sanitize_text_field( wp_unslash( $_POST['mgws_recipient_email_nonce'] ) )
+			: '';
+
+		if ( ! wp_verify_nonce( $nonce, 'mgws_recipient_email' ) ) {
 			return '';
 		}
 
-		return sanitize_text_field( wp_unslash( $_POST['mgs_recipient_email'] ) );
+		if ( ! isset( $_POST['mgws_recipient_email'] ) || ! is_string( $_POST['mgws_recipient_email'] ) ) {
+			return '';
+		}
+
+		return sanitize_text_field( wp_unslash( $_POST['mgws_recipient_email'] ) );
 	}
 }

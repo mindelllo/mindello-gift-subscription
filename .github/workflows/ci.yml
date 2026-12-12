@@ -2,7 +2,10 @@ name: CI
 
 on:
   push:
+    branches:
+      - main
   pull_request:
+  workflow_call:
 
 jobs:
   checks:
@@ -56,3 +59,20 @@ jobs:
 
       - name: Run PHPUnit tests with coverage
         run: composer test:coverage
+
+  plugin-check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Stage plugin directory
+        run: |
+          mkdir -p dist
+          cp -R src/. dist/
+          cp LICENSE dist/LICENSE
+
+      - name: Run WordPress Plugin Check
+        uses: WordPress/plugin-check-action@v1
+        with:
+          build-dir: './dist'

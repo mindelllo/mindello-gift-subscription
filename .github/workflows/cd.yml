@@ -8,8 +8,14 @@ permissions:
   contents: write
 
 jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+
   release:
+    needs: [ci]
     runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.release.outputs.version }}
     steps:
       - name: Check out release source
         uses: actions/checkout@v4
@@ -26,20 +32,23 @@ jobs:
             exit 1
           fi
 
-      - name: Build plugin ZIP
+      - name: Build plugin package and ZIP
         env:
           VERSION: ${{ steps.release.outputs.version }}
         run: |
           package_dir="$RUNNER_TEMP/mindello-gift-subscription"
           mkdir -p "$package_dir"
           cp -R src/. "$package_dir/"
-          python3 - "$package_dir/mindello-gift-subscription.php" "$VERSION" <<'PY'
+          cp LICENSE "$package_dir/LICENSE"
+          python3 - "$package_dir/mindello-gift-subscription.php" "$package_dir/readme.txt" "$VERSION" <<'PY'
           import pathlib
           import re
           import sys
 
           plugin_file = pathlib.Path(sys.argv[1])
-          version = sys.argv[2]
+          readme_file = pathlib.Path(sys.argv[2])
+          version = sys.argv[3]
+
           source = plugin_file.read_text()
           source, header_count = re.subn(
               r"(?m)^\s*\* Version: \d+\.\d+\.\d+$",
@@ -47,15 +56,34 @@ jobs:
               source,
           )
           source, constant_count = re.subn(
-              r"(?m)^define\( 'MGS_VERSION', '\d+\.\d+\.\d+' \);$",
-              f"define( 'MGS_VERSION', '{version}' );",
+              r"(?m)^define\( 'MGWS_VERSION', '\d+\.\d+\.\d+' \);$",
+              f"define( 'MGWS_VERSION', '{version}' );",
               source,
           )
           if header_count != 1 or constant_count != 1:
               raise SystemExit(f"Could not update plugin version in {plugin_file}")
           plugin_file.write_text(source)
+
+          readme = readme_file.read_text()
+          readme, stable_count = re.subn(
+              r"(?m)^Stable tag: \d+\.\d+\.\d+$",
+              f"Stable tag: {version}",
+              readme,
+          )
+          if stable_count != 1:
+              raise SystemExit(f"Could not update Stable tag in {readme_file}")
+          if not re.search(rf"(?m)^= {re.escape(version)} =$", readme):
+              raise SystemExit(f"Missing changelog entry '= {version} =' in {readme_file}")
+          readme_file.write_text(readme)
           PY
           (cd "$RUNNER_TEMP" && zip -r "$RUNNER_TEMP/mindello-gift-subscription-v$VERSION.zip" mindello-gift-subscription)
+
+      - name: Upload built plugin package artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: plugin-package
+          path: ${{ runner.temp }}/mindello-gift-subscription
+          retention-days: 1
 
       - name: Upload ZIP to GitHub release
         env:
@@ -63,3 +91,43 @@ jobs:
           RELEASE_TAG: ${{ github.event.release.tag_name }}
           VERSION: ${{ steps.release.outputs.version }}
         run: gh release upload "$RELEASE_TAG" "$RUNNER_TEMP/mindello-gift-subscription-v$VERSION.zip" --repo "$GITHUB_REPOSITORY" --clobber
+
+  deploy-wordpress-org:
+    needs: [release]
+    runs-on: ubuntu-latest
+    environment: wordpress-org
+    steps:
+      - name: Check WordPress.org SVN credentials
+        id: check-creds
+        env:
+          SVN_USERNAME: ${{ secrets.SVN_USERNAME }}
+          SVN_PASSWORD: ${{ secrets.SVN_PASSWORD }}
+        run: |
+          if [[ -n "$SVN_USERNAME" && -n "$SVN_PASSWORD" ]]; then
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Skipping WordPress.org SVN deploy because SVN_USERNAME/SVN_PASSWORD secrets are not configured in the 'wordpress-org' environment."
+          fi
+
+      - name: Check out repository for WordPress.org assets
+        if: steps.check-creds.outputs.configured == 'true'
+        uses: actions/checkout@v4
+
+      - name: Download built plugin package
+        if: steps.check-creds.outputs.configured == 'true'
+        uses: actions/download-artifact@v4
+        with:
+          name: plugin-package
+          path: build/plugin
+
+      - name: Deploy to WordPress.org Plugin Directory
+        if: steps.check-creds.outputs.configured == 'true'
+        uses: 10up/action-wordpress-plugin-deploy@stable
+        env:
+          SVN_USERNAME: ${{ secrets.SVN_USERNAME }}
+          SVN_PASSWORD: ${{ secrets.SVN_PASSWORD }}
+          SLUG: ${{ vars.WP_ORG_SLUG || 'mindello-gift-subscription' }}
+          BUILD_DIR: build/plugin
+          ASSETS_DIR: .wordpress-org
+          VERSION: ${{ needs.release.outputs.version }}

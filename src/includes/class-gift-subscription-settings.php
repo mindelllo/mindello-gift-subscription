@@ -35,7 +35,7 @@ class Mindello_Gift_Subscription_Settings {
 	 */
 	public function register_settings() {
 		register_setting(
-			'mgs_settings',
+			'mgws_settings',
 			Mindello_Gift_Subscriptions::OPTION_ALLOWED_ROLES,
 			array(
 				'type'              => 'array',
@@ -78,7 +78,7 @@ class Mindello_Gift_Subscription_Settings {
 			<h1><?php esc_html_e( 'Gift Subscriptions', 'mindello-gift-subscription' ); ?></h1>
 			<p><?php esc_html_e( 'Choose which account roles can purchase a subscription for another existing user.', 'mindello-gift-subscription' ); ?></p>
 			<form action="options.php" method="post">
-				<?php settings_fields( 'mgs_settings' ); ?>
+				<?php settings_fields( 'mgws_settings' ); ?>
 				<fieldset>
 					<legend class="screen-reader-text"><?php esc_html_e( 'Allowed roles', 'mindello-gift-subscription' ); ?></legend>
 					<input type="hidden" name="<?php echo esc_attr( Mindello_Gift_Subscriptions::OPTION_ALLOWED_ROLES ); ?>" value="" />

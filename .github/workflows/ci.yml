@@ -68,11 +68,11 @@ jobs:
 
       - name: Stage plugin directory
         run: |
-          mkdir -p dist
-          cp -R src/. dist/
-          cp LICENSE dist/LICENSE
+          mkdir -p dist/mindello-gift-subscription
+          cp -R src/. dist/mindello-gift-subscription/
+          cp LICENSE dist/mindello-gift-subscription/LICENSE
 
       - name: Run WordPress Plugin Check
         uses: WordPress/plugin-check-action@v1
         with:
-          build-dir: './dist'
+          build-dir: './dist/mindello-gift-subscription'

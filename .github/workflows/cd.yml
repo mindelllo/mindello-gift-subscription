@@ -19,6 +19,8 @@ jobs:
     steps:
       - name: Check out release source
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Resolve release version
         id: release
@@ -35,19 +37,54 @@ jobs:
       - name: Build plugin package and ZIP
         env:
           VERSION: ${{ steps.release.outputs.version }}
+          RELEASE_BODY: ${{ github.event.release.body }}
         run: |
           package_dir="$RUNNER_TEMP/mindello-gift-subscription"
           mkdir -p "$package_dir"
           cp -R src/. "$package_dir/"
           cp LICENSE "$package_dir/LICENSE"
           python3 - "$package_dir/mindello-gift-subscription.php" "$package_dir/readme.txt" "$VERSION" <<'PY'
+          import os
           import pathlib
           import re
+          import subprocess
           import sys
 
           plugin_file = pathlib.Path(sys.argv[1])
           readme_file = pathlib.Path(sys.argv[2])
           version = sys.argv[3]
+
+          def build_changelog_entries(version: str) -> list[str]:
+              release_body = os.environ.get("RELEASE_BODY", "").replace("\r\n", "\n").strip()
+              entries: list[str] = []
+              for raw_line in release_body.splitlines():
+                  line = raw_line.strip()
+                  if not line or line.startswith("#"):
+                      continue
+                  if line.startswith("- "):
+                      line = "* " + line[2:].strip()
+                  elif not line.startswith("* "):
+                      line = "* " + line
+                  entries.append(line)
+
+              if entries:
+                  return entries
+
+              try:
+                  prev_tag = subprocess.check_output(
+                      ["git", "describe", "--tags", "--abbrev=0", "HEAD^"],
+                      text=True,
+                      stderr=subprocess.DEVNULL,
+                  ).strip()
+              except subprocess.CalledProcessError:
+                  prev_tag = ""
+              rev_range = f"{prev_tag}..HEAD" if prev_tag else "HEAD"
+              commits = subprocess.check_output(
+                  ["git", "log", "--format=%s", rev_range],
+                  text=True,
+              ).splitlines()
+              entries = [f"* {msg.strip()}" for msg in commits if msg.strip()]
+              return entries or [f"* Release {version}."]
 
           source = plugin_file.read_text()
           source, header_count = re.subn(
@@ -73,7 +110,16 @@ jobs:
           if stable_count != 1:
               raise SystemExit(f"Could not update Stable tag in {readme_file}")
           if not re.search(rf"(?m)^= {re.escape(version)} =$", readme):
-              raise SystemExit(f"Missing changelog entry '= {version} =' in {readme_file}")
+              entries = build_changelog_entries(version)
+              changelog_block = "\n".join([f"= {version} =", *entries])
+              readme, changelog_count = re.subn(
+                  r"(?m)^== Changelog ==\s*\n+",
+                  lambda _match: f"== Changelog ==\n\n{changelog_block}\n\n",
+                  readme,
+                  count=1,
+              )
+              if changelog_count != 1:
+                  raise SystemExit(f"Missing '== Changelog ==' section in {readme_file}")
           readme_file.write_text(readme)
           PY
           (cd "$RUNNER_TEMP" && zip -r "$RUNNER_TEMP/mindello-gift-subscription-v$VERSION.zip" mindello-gift-subscription)
